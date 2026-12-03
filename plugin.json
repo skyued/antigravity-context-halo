@@ -1,0 +1,12 @@
+{
+  "name": "context-halo",
+  "displayName": "Context Halo",
+  "version": "1.0.0",
+  "description": "极简 Antigravity 桌面端上下文占比光环插件：在输入框旁悬浮显示当前对话上下文占比，悬停查看系统提示词、规则/技能/MCP、用户消息、模型回复与工具调用等分类详情。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开 Context Halo 面板查看当前对话上下文构成",
+    "检查当前上下文占比并决定是否需要执行 /compact",
+    "查看当前对话中工具输出和系统提示分别占了多少 Token"
+  ]
+}

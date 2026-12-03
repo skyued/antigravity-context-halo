@@ -1,0 +1,6 @@
+{
+  "name": "context_ring",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "极简上下文占比圆环 Sidecar 后端"
+}

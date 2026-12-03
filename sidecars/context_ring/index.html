@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Context Halo</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #111318;
+      --card: #181b22;
+      --border: rgba(255, 255, 255, 0.09);
+      --fg: #d1d5db;
+      --fg-strong: #f8fafc;
+      --muted: #94a3b8;
+      --track: rgba(161, 161, 170, 0.20);
+      --accent-neutral: #8d929c;
+      --badge: rgba(148, 163, 184, 0.14);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --border: rgba(15, 23, 42, 0.1);
+        --fg: #334155;
+        --fg-strong: #0f172a;
+        --muted: #64748b;
+        --track: rgba(24, 24, 27, 0.10);
+        --accent-neutral: #8a8f99;
+        --badge: rgba(15, 23, 42, 0.06);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+    }
+    .wrap { max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--fg-strong); }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--badge);
+      color: var(--muted);
+    }
+    .badge.ok { background: rgba(52, 211, 153, 0.14); color: #34d399; }
+    .hero { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+    .ring-box { position: relative; width: 52px; height: 52px; flex-shrink: 0; }
+    .ring-box svg { width: 52px; height: 52px; display: block; }
+    .ring-track { fill: none; stroke: var(--track); stroke-width: 5.5; }
+    .ring-fill { fill: none; stroke-width: 5.5; stroke-linecap: round; transition: stroke-dashoffset 280ms ease, stroke 240ms ease; }
+    .hero-meta { flex: 1; min-width: 0; }
+    .hero-pct { font-size: 24px; font-weight: 650; color: var(--fg-strong); line-height: 1.15; }
+    .hero-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .bar {
+      display: flex;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--track);
+      margin-bottom: 14px;
+      gap: 1px;
+    }
+    .bar-seg { height: 100%; transition: width 260ms ease; }
+    .list { display: flex; flex-direction: column; gap: 7px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .row.zero { opacity: 0.42; }
+    .row-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .row-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-val { display: flex; align-items: baseline; gap: 6px; flex-shrink: 0; }
+    .row-tok { color: var(--fg-strong); font-weight: 500; }
+    .row-pct { color: var(--muted); font-size: 11px; width: 40px; text-align: right; }
+    .meta-footer {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .setting-title { font-weight: 500; color: var(--fg-strong); }
+    .setting-desc { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .toggle {
+      position: relative;
+      width: 38px;
+      height: 22px;
+      border-radius: 999px;
+      border: none;
+      background: var(--track);
+      cursor: pointer;
+      transition: background 150ms ease;
+      flex-shrink: 0;
+    }
+    .toggle::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 150ms ease;
+    }
+    .toggle.on { background: #38bdf8; }
+    .toggle.on::after { transform: translateX(16px); }
+    .hint {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--badge);
+      font-size: 11.5px;
+      color: var(--muted);
+      display: none;
+    }
+    .hint.show { display: block; }
+    .quota-block { display: flex; flex-direction: column; gap: 10px; }
+    .quota-group-title { font-size: 11.5px; font-weight: 600; color: var(--fg-strong); margin-bottom: 6px; }
+    .quota-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 9px 11px; border-radius: 10px; margin-bottom: 6px;
+      background: var(--bg); border: 1px solid var(--border);
+    }
+    .quota-card:last-child { margin-bottom: 0; }
+    .quota-info { min-width: 0; flex: 1; }
+    .quota-k { font-size: 12px; font-weight: 500; color: var(--fg-strong); }
+    .quota-reset { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .quota-metric { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .quota-v { font-size: 12.5px; font-weight: 600; color: var(--fg-strong); }
+    .quota-ring { width: 20px; height: 20px; display: block; flex-shrink: 0; }
+    .quota-ring-track { fill: none; stroke: var(--track); stroke-width: 2.6; }
+    .quota-ring-fill { fill: none; stroke-width: 2.6; stroke-linecap: round; }
+    .setting-divider { height: 1px; background: var(--border); margin: 12px 0; }
+    .shortcut-btn {
+      font-size: 11.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 3px 9px;
+      min-width: 68px;
+      text-align: center;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg-strong);
+      cursor: pointer;
+      transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+    }
+    .shortcut-btn:hover:not(:disabled) { border-color: #38bdf8; }
+    .shortcut-btn.recording {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      color: #38bdf8;
+    }
+    .shortcut-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .shortcut-reset {
+      font-size: 11px;
+      padding: 2px 6px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .shortcut-reset:hover:not(:disabled) { color: var(--fg-strong); background: var(--badge); }
+    .shortcut-reset:disabled { opacity: 0.35; cursor: not-allowed; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--fg-strong); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="top">
+        <div class="brand">Context Halo</div>
+        <span id="modelBadge" class="badge">加载中...</span>
+      </div>
+      <div class="hero">
+        <div class="ring-box">
+          <svg viewBox="0 0 52 52">
+            <circle class="ring-track" cx="26" cy="26" r="21"></circle>
+            <circle id="ringFill" class="ring-fill" cx="26" cy="26" r="21" transform="rotate(-90 26 26)"></circle>
+          </svg>
+        </div>
+        <div class="hero-meta">
+          <div id="heroPct" class="hero-pct">0.0%</div>
+          <div id="heroNums" class="hero-sub">0 / 512k tokens</div>
+        </div>
+      </div>
+      <div id="bar" class="bar"></div>
+      <div id="list" class="list"></div>
+      <div class="meta-footer">
+        <span id="footerLeft">剩余 512k</span>
+        <span id="footerRight">缓存命中 --</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="top">
+        <div class="brand">账号限额（Settings → Models）</div>
+        <span id="quotaAgeBadge" class="badge">未同步</span>
+      </div>
+      <div id="quotaContent" class="quota-block"></div>
+    </div>
+
+    <div class="card">
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">输入框旁悬浮圆环</div>
+          <div id="cdpStatusText" class="setting-desc">检测中...</div>
+        </div>
+        <button id="toggleBtn" class="toggle on" aria-label="切换输入框悬浮圆环"></button>
+      </div>
+      <div id="cdpHint" class="hint">
+        未检测到 CDP 调试端口。完全退出 Antigravity（<code>Cmd+Q</code>）后，使用
+        <code>~/Applications/Antigravity (CDP).app</code> 启动，输入框旁即可自动出现悬浮圆环。
+      </div>
+      <div class="setting-divider"></div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">打开额度浮层快捷键</div>
+          <div id="shortcutDesc" class="setting-desc">点击右侧按键录制自定义组合键（Esc 取消）</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button id="shortcutRecordBtn" class="shortcut-btn" type="button" aria-label="点击修改打开额度浮层快捷键">⌘⇧U</button>
+          <button id="shortcutResetBtn" class="shortcut-reset" type="button" title="恢复默认快捷键" aria-label="恢复默认快捷键">重置</button>
+          <button id="shortcutToggleBtn" class="toggle on" aria-label="开关打开额度浮层快捷键"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 计算 SVG 圆环周长
+    const CIRC = 2 * Math.PI * 21;
+    const ringFill = document.getElementById('ringFill');
+    ringFill.setAttribute('stroke-dasharray', CIRC.toFixed(2));
+    ringFill.setAttribute('stroke-dashoffset', CIRC.toFixed(2));
+
+    let overlayEnabled = true;
+    let shortcutEnabled = true;
+    let currentShortcut = 'Mod+Shift+U';
+    let isRecordingShortcut = false;
+    const IS_MAC = /mac/i.test(navigator.platform || navigator.userAgent || '');
+
+    function fmtShortcutDisplay(spec) {
+      const parts = String(spec || 'Mod+Shift+U').split('+').map((p) => p.trim()).filter(Boolean);
+      if (IS_MAC) {
+        return parts.map((p) => {
+          const low = p.toLowerCase();
+          if (low === 'mod' || low === 'meta' || low === 'cmd') return '⌘';
+          if (low === 'shift') return '⇧';
+          if (low === 'alt' || low === 'option') return '⌥';
+          if (low === 'ctrl' || low === 'control') return '⌃';
+          return p.toUpperCase();
+        }).join('');
+      }
+      return parts.map((p) => (p.toLowerCase() === 'mod' ? 'Ctrl' : p)).join('+');
+    }
+
+    function eventToShortcutSpec(e) {
+      const key = String(e.key || '');
+      if (!key || ['Meta', 'Control', 'Shift', 'Alt', 'AltGraph', 'OS', 'Dead', 'Process'].includes(key)) {
+        return null;
+      }
+      const mods = [];
+      if (IS_MAC) {
+        if (e.metaKey) mods.push('Mod');
+        if (e.ctrlKey) mods.push('Ctrl');
+      } else {
+        if (e.ctrlKey) mods.push('Mod');
+        if (e.metaKey) mods.push('Meta');
+      }
+      if (e.altKey) mods.push('Alt');
+      if (e.shiftKey) mods.push('Shift');
+      if (mods.length === 0) return null;
+
+      let mainKey = '';
+      if (/^Key[A-Z]$/.test(e.code || '')) {
+        mainKey = e.code.slice(3);
+      } else if (/^Digit[0-9]$/.test(e.code || '')) {
+        mainKey = e.code.slice(5);
+      } else if (key.length === 1) {
+        mainKey = key.toUpperCase();
+      } else {
+        mainKey = key;
+      }
+      return mods.concat(mainKey).join('+');
+    }
+
+    function fmtTokens(n) {
+      const num = Number(n || 0);
+      if (num >= 1000000) return (num / 1000000).toFixed(2).replace(/\.00$/, '') + 'M';
+      if (num >= 100000) return Math.round(num / 1000) + 'k';
+      if (num >= 1000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+      return String(Math.round(num));
+    }
+
+    function getRingColor(pct) {
+      if (pct >= 80) return '#ef4444';
+      if (pct >= 60) return '#f59e0b';
+      return 'var(--accent-neutral)';
+    }
+
+    function fmtSyncAge(ts) {
+      if (!ts) return '尚未刷新';
+      const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (sec < 30) return '刚刚刷新';
+      if (sec < 3600) return Math.floor(sec / 60) + ' 分钟前刷新';
+      if (sec < 86400) return Math.floor(sec / 3600) + ' 小时前刷新';
+      return Math.floor(sec / 86400) + ' 天前刷新';
+    }
+
+    function fmtReset(entry, isWeekly) {
+      if (!entry) return '';
+      if (entry.resetAt) {
+        const diff = entry.resetAt - Date.now();
+        if (diff <= 0) return '即将重置';
+        const dt = new Date(entry.resetAt);
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mm = String(dt.getMinutes()).padStart(2, '0');
+        if (isWeekly || diff > 24 * 3600000) {
+          return (dt.getMonth() + 1) + '月' + dt.getDate() + '日 ' + hh + ':' + mm;
+        }
+        const now = new Date();
+        const isToday =
+          dt.getFullYear() === now.getFullYear() &&
+          dt.getMonth() === now.getMonth() &&
+          dt.getDate() === now.getDate();
+        return (isToday ? '今日 ' : '明日 ') + hh + ':' + mm;
+      }
+      return entry.resetText || '';
+    }
+
+    function createQuotaRing(rem) {
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('class', 'quota-ring');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      const r = 9.2;
+      const circ = 2 * Math.PI * r;
+      const pct = Math.max(0, Math.min(100, Number(rem || 0)));
+      const track = document.createElementNS(NS, 'circle');
+      track.setAttribute('class', 'quota-ring-track');
+      track.setAttribute('cx', '12');
+      track.setAttribute('cy', '12');
+      track.setAttribute('r', String(r));
+      const fill = document.createElementNS(NS, 'circle');
+      fill.setAttribute('class', 'quota-ring-fill');
+      fill.setAttribute('cx', '12');
+      fill.setAttribute('cy', '12');
+      fill.setAttribute('r', String(r));
+      fill.setAttribute('stroke', pct <= 10 ? '#ef4444' : pct <= 25 ? '#f59e0b' : 'var(--accent-neutral)');
+      fill.setAttribute('stroke-dasharray', circ.toFixed(2));
+      fill.setAttribute('stroke-dashoffset', (circ * (1 - pct / 100)).toFixed(2));
+      fill.setAttribute('transform', 'rotate(-90 12 12)');
+      svg.appendChild(track);
+      svg.appendChild(fill);
+      return svg;
+    }
+
+    function renderQuota(quota) {
+      const badge = document.getElementById('quotaAgeBadge');
+      const box = document.getElementById('quotaContent');
+      badge.textContent = quota ? fmtSyncAge(quota.capturedAt) : '未同步';
+      box.replaceChildren();
+
+      if (!quota || (!quota.gemini && !quota.claudeGpt)) {
+        const tip = document.createElement('div');
+        tip.className = 'setting-desc';
+        tip.textContent = '点击输入框旁的双层水球额度图标或按 ⌘⇧U 即可自动同步。';
+        box.appendChild(tip);
+        return;
+      }
+
+      const groups = [
+        { title: 'Gemini Models', data: quota.gemini },
+        { title: 'Claude & GPT Models', data: quota.claudeGpt },
+      ];
+      for (const g of groups) {
+        if (!g.data) continue;
+        const wrap = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'quota-group-title';
+        title.textContent = g.title;
+        wrap.appendChild(title);
+
+        const rows = [
+          { label: '5 小时剩余限额', entry: g.data.fiveHour, weekly: false },
+          { label: '7 天剩余限额', entry: g.data.weekly, weekly: true },
+        ];
+        for (const r of rows) {
+          const card = document.createElement('div');
+          card.className = 'quota-card';
+
+          const info = document.createElement('div');
+          info.className = 'quota-info';
+          const k = document.createElement('div');
+          k.className = 'quota-k';
+          k.textContent = r.label;
+          const sub = document.createElement('div');
+          sub.className = 'quota-reset';
+          const resetTxt = fmtReset(r.entry, r.weekly);
+          sub.textContent = !r.entry
+            ? '重置时间：--'
+            : (resetTxt
+                ? '重置时间：' + resetTxt
+                : (Number(r.entry.remaining) >= 100 ? '重置时间：使用后开始计时' : '重置时间：--'));
+          info.appendChild(k);
+          info.appendChild(sub);
+
+          const metric = document.createElement('div');
+          metric.className = 'quota-metric';
+          const rem = r.entry ? Math.max(0, Math.min(100, Number(r.entry.remaining))) : 0;
+          const v = document.createElement('span');
+          v.className = 'quota-v';
+          v.textContent = r.entry ? (rem + '%') : '--';
+          metric.appendChild(v);
+          metric.appendChild(createQuotaRing(rem));
+
+          card.appendChild(info);
+          card.appendChild(metric);
+          wrap.appendChild(card);
+        }
+        box.appendChild(wrap);
+      }
+    }
+
+    function render(payload) {
+      const data = payload.context;
+      const cdp = payload.cdp;
+      const prefs = payload.prefs || {};
+      const pct = Math.max(0, Math.min(100, Number(data.percent || 0)));
+      const color = getRingColor(pct);
+
+      ringFill.setAttribute('stroke', color);
+      ringFill.setAttribute('stroke-dashoffset', (CIRC * (1 - pct / 100)).toFixed(2));
+
+      document.getElementById('modelBadge').textContent = data.modelLabel || '等待对话';
+      document.getElementById('heroPct').textContent = pct.toFixed(1) + '%';
+      document.getElementById('heroNums').textContent = fmtTokens(data.usedTokens) + ' / ' + fmtTokens(data.windowLimit) + ' tokens';
+
+      const bar = document.getElementById('bar');
+      bar.replaceChildren();
+      for (const c of (data.categories || [])) {
+        if (c.percentOfWindow <= 0) continue;
+        const seg = document.createElement('div');
+        seg.className = 'bar-seg';
+        seg.style.width = Math.max(1, c.percentOfWindow) + '%';
+        seg.style.backgroundColor = c.color;
+        bar.appendChild(seg);
+      }
+
+      const list = document.getElementById('list');
+      list.replaceChildren();
+      for (const c of (data.categories || [])) {
+        const row = document.createElement('div');
+        row.className = c.tokens > 0 ? 'row' : 'row zero';
+
+        const left = document.createElement('div');
+        left.className = 'row-left';
+        const dot = document.createElement('span');
+        dot.className = 'dot';
+        dot.style.backgroundColor = c.color;
+        const label = document.createElement('span');
+        label.className = 'row-label';
+        label.textContent = c.label;
+        left.appendChild(dot);
+        left.appendChild(label);
+
+        const val = document.createElement('div');
+        val.className = 'row-val';
+        const tok = document.createElement('span');
+        tok.className = 'row-tok';
+        tok.textContent = fmtTokens(c.tokens);
+        const p = document.createElement('span');
+        p.className = 'row-pct';
+        p.textContent = Number(c.percentOfWindow || 0).toFixed(1) + '%';
+        val.appendChild(tok);
+        val.appendChild(p);
+
+        row.appendChild(left);
+        row.appendChild(val);
+        list.appendChild(row);
+      }
+
+      document.getElementById('footerLeft').textContent = '剩余 ' + fmtTokens(data.freeTokens) + (data.compacted ? ' · 已压缩' : '');
+      document.getElementById('footerRight').textContent = data.hasData ? ('缓存命中 ' + (data.cacheHitRate || 0) + '%') : '新对话';
+
+      renderQuota(payload.quota);
+
+      // 更新悬浮环状态与开关
+      overlayEnabled = Boolean(cdp.enabled);
+      document.getElementById('toggleBtn').classList.toggle('on', overlayEnabled);
+
+      // 更新快捷键设置
+      shortcutEnabled = prefs.shortcutEnabled !== false;
+      if (typeof prefs.shortcut === 'string' && prefs.shortcut.trim()) {
+        currentShortcut = prefs.shortcut.trim();
+      }
+      document.getElementById('shortcutToggleBtn').classList.toggle('on', shortcutEnabled);
+      const recBtn = document.getElementById('shortcutRecordBtn');
+      const resetBtn = document.getElementById('shortcutResetBtn');
+      if (!isRecordingShortcut) {
+        recBtn.textContent = fmtShortcutDisplay(currentShortcut);
+        recBtn.classList.remove('recording');
+      }
+      recBtn.disabled = !shortcutEnabled;
+      resetBtn.disabled = !shortcutEnabled || currentShortcut === 'Mod+Shift+U';
+
+      const statusText = document.getElementById('cdpStatusText');
+      const hint = document.getElementById('cdpHint');
+      if (!overlayEnabled) {
+        statusText.textContent = '已手动关闭';
+        hint.classList.remove('show');
+      } else if (cdp.cdpAvailable && cdp.attachedPages > 0) {
+        statusText.textContent = '已挂载到输入框旁（端口 ' + cdp.port + '）';
+        hint.classList.remove('show');
+      } else if (cdp.cdpAvailable) {
+        statusText.textContent = '已连接 CDP，等待聊天输入框渲染...';
+        hint.classList.remove('show');
+      } else {
+        statusText.textContent = '未检测到 CDP 启动参数（当前仅侧边栏展示）';
+        hint.classList.add('show');
+      }
+    }
+
+    async function poll() {
+      try {
+        const resp = await fetch('/api/status');
+        if (resp.ok) {
+          render(await resp.json());
+        }
+      } catch (_) {}
+    }
+
+    document.getElementById('toggleBtn').addEventListener('click', async () => {
+      try {
+        const next = !overlayEnabled;
+        const resp = await fetch('/api/toggle?enabled=' + (next ? '1' : '0'));
+        if (resp.ok) {
+          render(await resp.json());
+        }
+      } catch (_) {}
+    });
+
+    document.getElementById('shortcutToggleBtn').addEventListener('click', async () => {
+      try {
+        const next = !shortcutEnabled;
+        const resp = await fetch('/api/shortcut?enabled=' + (next ? '1' : '0'));
+        if (resp.ok) {
+          render(await resp.json());
+        }
+      } catch (_) {}
+    });
+
+    const shortcutRecordBtn = document.getElementById('shortcutRecordBtn');
+    const shortcutResetBtn = document.getElementById('shortcutResetBtn');
+
+    function stopShortcutRecording() {
+      isRecordingShortcut = false;
+      shortcutRecordBtn.classList.remove('recording');
+      shortcutRecordBtn.textContent = fmtShortcutDisplay(currentShortcut);
+    }
+
+    async function saveShortcutSpec(spec) {
+      try {
+        const resp = await fetch('/api/shortcut?shortcut=' + encodeURIComponent(spec));
+        if (resp.ok) {
+          render(await resp.json());
+        }
+      } catch (_) {}
+    }
+
+    shortcutRecordBtn.addEventListener('click', () => {
+      if (!shortcutEnabled) return;
+      if (isRecordingShortcut) {
+        stopShortcutRecording();
+        return;
+      }
+      isRecordingShortcut = true;
+      shortcutRecordBtn.classList.add('recording');
+      shortcutRecordBtn.textContent = '请按组合键...';
+    });
+
+    shortcutResetBtn.addEventListener('click', async () => {
+      stopShortcutRecording();
+      await saveShortcutSpec('Mod+Shift+U');
+    });
+
+    window.addEventListener('keydown', async (e) => {
+      if (!isRecordingShortcut) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        stopShortcutRecording();
+        return;
+      }
+      const spec = eventToShortcutSpec(e);
+      if (!spec) return;
+      currentShortcut = spec;
+      stopShortcutRecording();
+      await saveShortcutSpec(spec);
+    }, true);
+
+    window.addEventListener('blur', () => {
+      if (isRecordingShortcut) stopShortcutRecording();
+    });
+
+    poll();
+    setInterval(poll, 1500);
+  </script>
+</body>
+</html>
