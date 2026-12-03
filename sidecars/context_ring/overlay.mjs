@@ -15,7 +15,7 @@
  */
 
 /** 注入脚本版本号（用于 Sidecar 检测是否需要热更新注入脚本） */
-export const OVERLAY_SCRIPT_VERSION = '1.13.0';
+export const OVERLAY_SCRIPT_VERSION = '1.14.0';
 
 /**
  * 构建自包含的页面注入 IIFE 脚本字符串
@@ -1099,6 +1099,8 @@ export function buildOverlayBootstrapScript() {
       ':host { display: inline-flex; align-items: center; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }',
       '@keyframes agyWaveFlow { from { transform: translateX(0px); } to { transform: translateX(-14px); } }',
       '@keyframes agyWaveFlowReverse { from { transform: translateX(-14px); } to { transform: translateX(0px); } }',
+      '@keyframes agyHaloSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }',
+      '@keyframes agyHaloPulse { 0%, 100% { opacity: 0.42; transform: scale(0.96); } 50% { opacity: 0.72; transform: scale(1.06); } }',
       '.toolbar-group { display: inline-flex; align-items: center; gap: 8px; }',
       /* 左侧：上下文圆环胶囊（与输入框原生工具栏按钮字号、字重与高度对齐） */
       '.pill {',
@@ -1114,13 +1116,30 @@ export function buildOverlayBootstrapScript() {
       '.ring-fill { fill: none; stroke-width: 1.9; stroke-linecap: round; transition: stroke-dashoffset 280ms ease, stroke 240ms ease; }',
       /* 右侧：独立双层水球额度按钮（统一 28×28 触控区、16px 视觉外径，与上下文圆环完全等大） */
       '.quota-btn {',
+      '  position: relative; isolation: isolate;',
       '  display: inline-flex; align-items: center; justify-content: center;',
       '  width: 28px; height: 28px; padding: 0; border: none; border-radius: 999px;',
       '  background: transparent; cursor: pointer; user-select: none;',
-      '  transition: background-color 140ms ease, transform 140ms ease;',
+      '  transition: background-color 180ms ease, transform 180ms ease;',
       '}',
-      '.quota-btn:hover, .quota-btn.active { background: var(--hover-bg, rgba(148, 163, 184, 0.14)); }',
-      '.quota-svg { width: 19.5px; height: 19.5px; display: block; flex-shrink: 0; }',
+      /* Gemini 风格旋转流光环（悬停 / 固定 / 刷新时淡入） */
+      '.quota-btn::before {',
+      '  content: ""; position: absolute; inset: 0; border-radius: 999px; padding: 1.5px;',
+      '  background: conic-gradient(from 0deg, #4285f4, #9b72cb, #d96570, #5b9cf6, #4285f4);',
+      '  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);',
+      '  -webkit-mask-composite: xor; mask-composite: exclude;',
+      '  opacity: 0; pointer-events: none; transition: opacity 220ms ease;',
+      '}',
+      /* 柔和扩散光晕（Halo Ambient Glow） */
+      '.quota-btn::after {',
+      '  content: ""; position: absolute; inset: -2px; border-radius: 999px; z-index: -1;',
+      '  background: conic-gradient(from 120deg, rgba(66, 133, 244, 0.75), rgba(155, 114, 203, 0.75), rgba(217, 101, 112, 0.65), rgba(66, 133, 244, 0.75));',
+      '  filter: blur(5px); opacity: 0; pointer-events: none; transition: opacity 240ms ease;',
+      '}',
+      '.quota-btn:hover, .quota-btn.active { background: var(--hover-bg, rgba(148, 163, 184, 0.12)); }',
+      '.quota-btn:hover::before, .quota-btn.active::before, .quota-btn.syncing::before { opacity: 1; animation: agyHaloSpin 2.4s linear infinite; }',
+      '.quota-btn:hover::after, .quota-btn.active::after, .quota-btn.syncing::after { opacity: 0.55; animation: agyHaloPulse 2.4s ease-in-out infinite; }',
+      '.quota-svg { position: relative; z-index: 1; width: 19.5px; height: 19.5px; display: block; flex-shrink: 0; }',
       '.q-outer-track { fill: none; stroke: var(--track, rgba(148, 163, 184, 0.28)); stroke-width: 1.85; }',
       '.q-outer-fill { fill: none; stroke-width: 1.85; stroke-linecap: round; transition: stroke-dashoffset 280ms ease, stroke 220ms ease; }',
       '.q-inner-bg { fill: var(--q-inner-bg, rgba(148, 163, 184, 0.14)); }',
