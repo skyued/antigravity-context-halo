@@ -15,7 +15,7 @@
  */
 
 /** 注入脚本版本号（用于 Sidecar 检测是否需要热更新注入脚本） */
-export const OVERLAY_SCRIPT_VERSION = '1.14.0';
+export const OVERLAY_SCRIPT_VERSION = '1.15.0';
 
 /**
  * 构建自包含的页面注入 IIFE 脚本字符串
@@ -250,6 +250,26 @@ export function buildOverlayBootstrapScript() {
     return 'var(--accent-neutral-soft, rgba(138, 143, 153, 0.24))';
   }
 
+  /** 根据剩余额度返回 hover 层叠流体渐变配色（与圆环颜色体系一致） */
+  function getQuotaGradientPalette(remaining) {
+    if (remaining <= 10) {
+      return {
+        c1: '#fb7185', c2: '#ef4444', c3: '#dc2626',
+        ribbon: '#fecdd3',
+      };
+    }
+    if (remaining <= 25) {
+      return {
+        c1: '#fcd34d', c2: '#f59e0b', c3: '#ea580c',
+        ribbon: '#fef08a',
+      };
+    }
+    return {
+      c1: '#60a5fa', c2: '#6366f1', c3: '#38bdf8',
+      ribbon: '#bfdbfe',
+    };
+  }
+
   /** 自动检测当前 Antigravity 页面是深色还是浅色主题 */
   function detectDarkTheme() {
     try {
@@ -363,7 +383,7 @@ export function buildOverlayBootstrapScript() {
     return svg;
   }
 
-  /** 生成内圆液体波浪的无缝循环贝塞尔路径（周期 14，总宽 28，viewBox 20×20） */
+  /** 生成内圆液体波浪的无缝循环贝塞尔路径（周期 14，3 周期总宽 42，彻底避免左移 -14px 时右边缘露空抖动） */
   function buildWavePath(levelY, amp) {
     const y = levelY.toFixed(2);
     const up = (levelY - amp).toFixed(2);
@@ -373,7 +393,24 @@ export function buildOverlayBootstrapScript() {
       ' T 14 ' + y +
       ' T 21 ' + y +
       ' T 28 ' + y +
-      ' L 28 21 L 0 21 Z'
+      ' T 35 ' + y +
+      ' T 42 ' + y +
+      ' L 42 22 L 0 22 Z'
+    );
+  }
+
+  /** 生成液面顶部的开放丝带高光曲线（周期 14，总宽 42，用于 hover 时呈现层叠流体折光感） */
+  function buildWaveRibbonPath(levelY, amp) {
+    const y = levelY.toFixed(2);
+    const up = (levelY - amp).toFixed(2);
+    return (
+      'M 0 ' + y +
+      ' Q 3.5 ' + up + ' 7 ' + y +
+      ' T 14 ' + y +
+      ' T 21 ' + y +
+      ' T 28 ' + y +
+      ' T 35 ' + y +
+      ' T 42 ' + y
     );
   }
 
@@ -1099,8 +1136,6 @@ export function buildOverlayBootstrapScript() {
       ':host { display: inline-flex; align-items: center; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }',
       '@keyframes agyWaveFlow { from { transform: translateX(0px); } to { transform: translateX(-14px); } }',
       '@keyframes agyWaveFlowReverse { from { transform: translateX(-14px); } to { transform: translateX(0px); } }',
-      '@keyframes agyHaloSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }',
-      '@keyframes agyHaloPulse { 0%, 100% { opacity: 0.42; transform: scale(0.96); } 50% { opacity: 0.72; transform: scale(1.06); } }',
       '.toolbar-group { display: inline-flex; align-items: center; gap: 8px; }',
       /* 左侧：上下文圆环胶囊（与输入框原生工具栏按钮字号、字重与高度对齐） */
       '.pill {',
@@ -1116,38 +1151,25 @@ export function buildOverlayBootstrapScript() {
       '.ring-fill { fill: none; stroke-width: 1.9; stroke-linecap: round; transition: stroke-dashoffset 280ms ease, stroke 240ms ease; }',
       /* 右侧：独立双层水球额度按钮（统一 28×28 触控区、16px 视觉外径，与上下文圆环完全等大） */
       '.quota-btn {',
-      '  position: relative; isolation: isolate;',
       '  display: inline-flex; align-items: center; justify-content: center;',
       '  width: 28px; height: 28px; padding: 0; border: none; border-radius: 999px;',
       '  background: transparent; cursor: pointer; user-select: none;',
-      '  transition: background-color 180ms ease, transform 180ms ease;',
+      '  transition: background-color 140ms ease, transform 140ms ease;',
       '}',
-      /* Gemini 风格旋转流光环（悬停 / 固定 / 刷新时淡入） */
-      '.quota-btn::before {',
-      '  content: ""; position: absolute; inset: 0; border-radius: 999px; padding: 1.5px;',
-      '  background: conic-gradient(from 0deg, #4285f4, #9b72cb, #d96570, #5b9cf6, #4285f4);',
-      '  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);',
-      '  -webkit-mask-composite: xor; mask-composite: exclude;',
-      '  opacity: 0; pointer-events: none; transition: opacity 220ms ease;',
-      '}',
-      /* 柔和扩散光晕（Halo Ambient Glow） */
-      '.quota-btn::after {',
-      '  content: ""; position: absolute; inset: -2px; border-radius: 999px; z-index: -1;',
-      '  background: conic-gradient(from 120deg, rgba(66, 133, 244, 0.75), rgba(155, 114, 203, 0.75), rgba(217, 101, 112, 0.65), rgba(66, 133, 244, 0.75));',
-      '  filter: blur(5px); opacity: 0; pointer-events: none; transition: opacity 240ms ease;',
-      '}',
-      '.quota-btn:hover, .quota-btn.active { background: var(--hover-bg, rgba(148, 163, 184, 0.12)); }',
-      '.quota-btn:hover::before, .quota-btn.active::before, .quota-btn.syncing::before { opacity: 1; animation: agyHaloSpin 2.4s linear infinite; }',
-      '.quota-btn:hover::after, .quota-btn.active::after, .quota-btn.syncing::after { opacity: 0.55; animation: agyHaloPulse 2.4s ease-in-out infinite; }',
-      '.quota-svg { position: relative; z-index: 1; width: 19.5px; height: 19.5px; display: block; flex-shrink: 0; }',
+      '.quota-btn:hover, .quota-btn.active { background: var(--hover-bg, rgba(148, 163, 184, 0.14)); }',
+      '.quota-svg { width: 19.5px; height: 19.5px; display: block; flex-shrink: 0; }',
       '.q-outer-track { fill: none; stroke: var(--track, rgba(148, 163, 184, 0.28)); stroke-width: 1.85; }',
       '.q-outer-fill { fill: none; stroke-width: 1.85; stroke-linecap: round; transition: stroke-dashoffset 280ms ease, stroke 220ms ease; }',
       '.q-inner-bg { fill: var(--q-inner-bg, rgba(148, 163, 184, 0.14)); }',
       '.q-inner-rim { fill: none; stroke: var(--q-inner-rim, rgba(148, 163, 184, 0.2)); stroke-width: 0.6; }',
-      '.wave-front { transform: translateX(-1.5px); transition: fill 220ms ease; }',
-      '.wave-back { transform: translateX(-8.5px); transition: fill 220ms ease; }',
-      '.quota-btn:hover .wave-front, .quota-btn.syncing .wave-front { animation: agyWaveFlow 1.25s linear infinite; }',
-      '.quota-btn:hover .wave-back, .quota-btn.syncing .wave-back { animation: agyWaveFlowReverse 1.9s linear infinite; }',
+      '.wave-front { transform: translateX(-1.5px); transition: fill 220ms ease, opacity 220ms ease; }',
+      '.wave-back { transform: translateX(-8.5px); transition: fill 220ms ease, opacity 220ms ease; }',
+      '.wave-mid { transform: translateX(-5px); opacity: 0; transition: opacity 240ms ease; }',
+      '.wave-ribbon { fill: none; stroke-width: 0.9; stroke-linecap: round; transform: translateX(-3px); opacity: 0; transition: opacity 240ms ease; }',
+      '.quota-btn:hover .wave-front, .quota-btn.active .wave-front, .quota-btn.syncing .wave-front { fill: url(#agy-q-grad-front); animation: agyWaveFlow 1.35s linear infinite; }',
+      '.quota-btn:hover .wave-mid, .quota-btn.active .wave-mid, .quota-btn.syncing .wave-mid { opacity: 0.68; animation: agyWaveFlowReverse 1.75s linear infinite; }',
+      '.quota-btn:hover .wave-back, .quota-btn.active .wave-back, .quota-btn.syncing .wave-back { fill: url(#agy-q-grad-back); opacity: 0.55; animation: agyWaveFlow 2.2s linear infinite; }',
+      '.quota-btn:hover .wave-ribbon, .quota-btn.active .wave-ribbon, .quota-btn.syncing .wave-ribbon { opacity: 0.85; animation: agyWaveFlowReverse 1.55s linear infinite; }',
     ].join('\\n'));
 
     const group = h('div', { className: 'toolbar-group' });
@@ -1190,6 +1212,32 @@ export function buildOverlayBootstrapScript() {
     const qClip = s('clipPath', { id: 'agy-quota-wave-clip' });
     qClip.appendChild(s('circle', { cx: '10', cy: '10', r: '5.95' }));
     qDefs.appendChild(qClip);
+
+    // 3 组层叠流体渐变（hover / 固定 / 刷新时启用，颜色随当前额度动态切换）
+    const makeLinearGrad = (id, x1, y1, x2, y2, stops) => {
+      const g = s('linearGradient', { id, x1, y1, x2, y2 });
+      const stopEls = stops.map(([offset, color, opacity]) => {
+        const st = s('stop', { offset, 'stop-color': color, 'stop-opacity': String(opacity) });
+        g.appendChild(st);
+        return st;
+      });
+      qDefs.appendChild(g);
+      return stopEls;
+    };
+    const qGradFrontStops = makeLinearGrad('agy-q-grad-front', '0%', '0%', '100%', '100%', [
+      ['0%', '#60a5fa', 0.92],
+      ['52%', '#6366f1', 0.88],
+      ['100%', '#38bdf8', 0.92],
+    ]);
+    const qGradMidStops = makeLinearGrad('agy-q-grad-mid', '100%', '0%', '0%', '100%', [
+      ['0%', '#38bdf8', 0.72],
+      ['50%', '#60a5fa', 0.56],
+      ['100%', '#6366f1', 0.78],
+    ]);
+    const qGradBackStops = makeLinearGrad('agy-q-grad-back', '0%', '100%', '100%', '0%', [
+      ['0%', '#6366f1', 0.42],
+      ['100%', '#38bdf8', 0.58],
+    ]);
     qSvg.appendChild(qDefs);
 
     const qOuterR = 8.15;
@@ -1209,9 +1257,13 @@ export function buildOverlayBootstrapScript() {
     const qInnerBg = s('circle', { class: 'q-inner-bg', cx: '10', cy: '10', r: '5.95' });
     const qWaveGroup = s('g', { 'clip-path': 'url(#agy-quota-wave-clip)' });
     const qWaveBack = s('path', { class: 'wave-back', d: buildWavePath(16.2, 2.2), fill: 'var(--accent-neutral-soft, rgba(138, 143, 153, 0.24))' });
+    const qWaveMid = s('path', { class: 'wave-mid', d: buildWavePath(16.0, 2.4), fill: 'url(#agy-q-grad-mid)' });
     const qWaveFront = s('path', { class: 'wave-front', d: buildWavePath(16.2, 2.6), fill: 'var(--accent-neutral, #8a8f99)' });
+    const qWaveRibbon = s('path', { class: 'wave-ribbon', d: buildWaveRibbonPath(16.1, 2.5), stroke: '#bfdbfe' });
     qWaveGroup.appendChild(qWaveBack);
+    qWaveGroup.appendChild(qWaveMid);
     qWaveGroup.appendChild(qWaveFront);
+    qWaveGroup.appendChild(qWaveRibbon);
     const qInnerRim = s('circle', { class: 'q-inner-rim', cx: '10', cy: '10', r: '5.95' });
 
     qSvg.appendChild(qOuterTrack);
@@ -1234,7 +1286,12 @@ export function buildOverlayBootstrapScript() {
     refs.qOuterFill = qOuterFill;
     refs.qOuterCirc = qOuterCirc;
     refs.qWaveFront = qWaveFront;
+    refs.qWaveMid = qWaveMid;
     refs.qWaveBack = qWaveBack;
+    refs.qWaveRibbon = qWaveRibbon;
+    refs.qGradFrontStops = qGradFrontStops;
+    refs.qGradMidStops = qGradMidStops;
+    refs.qGradBackStops = qGradBackStops;
 
     // 2. 上下文 6 大类详情浮卡宿主（纯上下文）
     popHostEl = document.createElement('div');
@@ -1844,6 +1901,30 @@ export function buildOverlayBootstrapScript() {
     refs.qWaveFront.setAttribute('fill', getQuotaColor(fiveRem));
     refs.qWaveBack.setAttribute('d', buildWavePath(levelY + 0.45, ampBack));
     refs.qWaveBack.setAttribute('fill', getQuotaWaveBackColor(fiveRem));
+
+    // 更新 hover 层叠流体渐变色与中层/高光丝带路径（跟随 5h 额度对应色系）
+    const pal = getQuotaGradientPalette(fiveRem);
+    if (refs.qGradFrontStops) {
+      refs.qGradFrontStops[0].setAttribute('stop-color', pal.c1);
+      refs.qGradFrontStops[1].setAttribute('stop-color', pal.c2);
+      refs.qGradFrontStops[2].setAttribute('stop-color', pal.c3);
+    }
+    if (refs.qGradMidStops) {
+      refs.qGradMidStops[0].setAttribute('stop-color', pal.c3);
+      refs.qGradMidStops[1].setAttribute('stop-color', pal.c1);
+      refs.qGradMidStops[2].setAttribute('stop-color', pal.c2);
+    }
+    if (refs.qGradBackStops) {
+      refs.qGradBackStops[0].setAttribute('stop-color', pal.c2);
+      refs.qGradBackStops[1].setAttribute('stop-color', pal.c3);
+    }
+    if (refs.qWaveMid) {
+      refs.qWaveMid.setAttribute('d', buildWavePath(levelY + 0.15, Math.max(0.5, ampFront * 0.92)));
+    }
+    if (refs.qWaveRibbon) {
+      refs.qWaveRibbon.setAttribute('d', buildWaveRibbonPath(levelY - 0.1, Math.max(0.45, ampFront * 0.96)));
+      refs.qWaveRibbon.setAttribute('stroke', pal.ribbon);
+    }
 
     const groupName = groupKey === 'gemini' ? 'Gemini' : 'Claude & GPT';
     refs.quotaBtn.removeAttribute('title');
